@@ -227,12 +227,13 @@ public final class Wenku {
         return listing(classUrl(classId, page));
     }
 
-    /** 排行榜：站点 toplist.php?t=allvisit|allvote|monthvisit|weekvisit|dayvisit|postdate。 */
+    /** 排行榜：站点 /modules/article/toplist.php?t=allvisit|allvote|monthvisit|weekvisit|dayvisit|postdate。
+     *  注意路径必须带 /modules/article/ —— 根目录下的 /toplist.php 是 404 页。 */
     public static final String[] TOP_KEYS = { "allvisit", "allvote", "monthvisit", "weekvisit", "dayvisit", "postdate" };
     public static final String[] TOP_NAMES = { "总点击", "总推荐", "月点击", "周点击", "日点击", "最近更新" };
 
     public static String toplistUrl(String key) {
-        return base() + "/toplist.php?t=" + (key == null || key.length() == 0 ? "allvisit" : key);
+        return base() + "/modules/article/toplist.php?t=" + (key == null || key.length() == 0 ? "allvisit" : key);
     }
 
     public static List<Models.Book> toplist(String key) throws IOException {

@@ -1,3 +1,39 @@
+# 0.7 — 排行榜路径修正 / 筛选胶囊换行
+
+真机截图暴露的两个问题：
+
+## 1. 排行榜 404
+
+`toplistUrl()` 原来拼的是根目录路径：
+
+```java
+base() + "/toplist.php?t=" + key        // → HTTP 404（页面不存在）
+```
+
+curl 实测（UA 为 Chrome mobile）：
+
+```
+https://www.wenku8.cc/toplist.php?t=allvisit                  404  4295B  <title>… - 轻小说文库</title>
+https://www.wenku8.cc/modules/article/toplist.php?t=allvisit   302  Location: /login.php?jumpurl=…
+```
+
+站点真正的榜单地址在 `/modules/article/` 下，和 `articlelist.php` 同级；未登录时同样 302 回登录页。
+**现在**：路径改成 `/modules/article/toplist.php`；另外 `loadTop()` 的 `err()` 里只要异常里带 404，就直接转内核重试一次，路径再变也不会把错误甩给用户。
+
+榜单和分类一样会被站点挡，所以 `MISS_LOGIN` 分两种情况：
+- 本地**有**登录 Cookie（`Store.cookie()` 非空或 `Wenku.isLoggedIn()`）→ 说明是被 302 回来了，直接走 `browserTop()` 带会话取；
+- 本地没有 Cookie → 才显示「站点要求先登录」+「去浏览器登录」。
+
+## 2. 筛选胶囊挤出屏幕
+
+`字数` 一行四个胶囊（不限 / 30 万字以上 / 60 万字以上 / 100 万字以上）在 360dp 级宽度的手机上是 4×约 96dp，
+`LinearLayout(HORIZONTAL)` 不会换行，最后那个被裁成屏幕右边缘的一根白条。
+
+**现在**：新增 `FlowRow`（`src/com/yg/lightread/FlowRow.java`）——按父宽测量子 View，放不下就换行，行内左对齐、行距与列距都是 8dp。
+`StoreTab.chipRow()` 返回类型由 `LinearLayout` 改为 `FlowRow`，`paintChips()` 参数改为 `ViewGroup`，选中态逻辑不变。
+
+---
+
 # 0.6 — 排行榜 / 筛选
 
 ## 1. 排行榜

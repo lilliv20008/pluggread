@@ -795,13 +795,13 @@ public class StoreTab extends LinearLayout {
         box.setPadding(Ui.dp(act, 20), Ui.dp(act, 4), Ui.dp(act, 20), Ui.dp(act, 6));
 
         box.addView(Widgets.sectionTitle(act, "连载状态", p.sub));
-        final LinearLayout stRow = chipRow(STATUS_NAMES, filterStatus, true);
+        final FlowRow stRow = chipRow(STATUS_NAMES, filterStatus, true);
         box.addView(stRow);
 
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         gap.topMargin = Ui.dp(act, 14);
         box.addView(Widgets.sectionTitle(act, "字数", p.sub), gap);
-        final LinearLayout lnRow = chipRow(LEN_NAMES, filterLen, false);
+        final FlowRow lnRow = chipRow(LEN_NAMES, filterLen, false);
         box.addView(lnRow);
 
         TextView note = new TextView(act);
@@ -823,29 +823,26 @@ public class StoreTab extends LinearLayout {
         });
     }
 
-    private LinearLayout chipRow(final String[] names, int sel, final boolean isStatus) {
-        LinearLayout row = new LinearLayout(act);
-        row.setOrientation(HORIZONTAL);
+    private FlowRow chipRow(final String[] names, int sel, final boolean isStatus) {
+        FlowRow row = new FlowRow(act, Ui.dp(act, 8), Ui.dp(act, 8));
         row.setPadding(0, Ui.dp(act, 8), 0, 0);
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
             TextView c = Widgets.chip(act, names[i], i == sel, p);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Ui.dp(act, 8);
             c.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (isStatus) filterStatus = idx; else filterLen = idx;
                     View parent = (View) v.getParent();
-                    if (parent instanceof LinearLayout) paintChips((LinearLayout) parent, names, idx);
+                    if (parent instanceof ViewGroup) paintChips((ViewGroup) parent, names, idx);
                     afterFilterChanged();
                 }
             });
-            row.addView(c, lp);
+            row.addView(c);
         }
         return row;
     }
 
-    private void paintChips(LinearLayout row, String[] names, int sel) {
+    private void paintChips(ViewGroup row, String[] names, int sel) {
         if (row == null) return;
         for (int i = 0; i < row.getChildCount(); i++) {
             View v = row.getChildAt(i);
@@ -958,7 +955,13 @@ public class StoreTab extends LinearLayout {
                         fillCovers(books);
                         return;
                     }
-                    if (Wenku.lastMiss == Wenku.MISS_BLOCK) { browserTop(key, seq); return; }
+                    // 榜单和分类一样被站点挡：普通请求要么被 302 回登录页，要么是占位页。
+                    // 只要本地有登录 Cookie，就说明不是「没登录」，直接换内核带着会话再取一次。
+                    boolean hasCookie = Store.get(act).cookie().length() > 0 || Wenku.isLoggedIn();
+                    if (Wenku.lastMiss == Wenku.MISS_BLOCK || (Wenku.lastMiss == Wenku.MISS_LOGIN && hasCookie)) {
+                        browserTop(key, seq);
+                        return;
+                    }
                     if (Wenku.lastMiss == Wenku.MISS_LOGIN) {
                         status.setVisibility(View.GONE);
                         showEmpty("站点要求先登录", "排行榜和分类一样是登录后才开放的，先在浏览器里登录一次。",
@@ -977,6 +980,9 @@ public class StoreTab extends LinearLayout {
         }, new Jobs.Fail() {
             public void err(Exception e) {
                 if (seq != loadSeq) return;
+                String m = e == null ? null : e.getMessage();
+                // 路径变了、或者站点对榜单单独返回 404：直接换内核再试一次，不把错误甩给用户
+                if (m != null && m.contains("404")) { browserTop(key, seq); return; }
                 showError(friendly(e), new Runnable() { public void run() { loadTop(key); } });
             }
         });
@@ -1006,7 +1012,7 @@ public class StoreTab extends LinearLayout {
             public void onFail(final String why) {
                 if (seq != loadSeq) return;
                 status.setVisibility(View.GONE);
-                showEmpty("这个榜没加载出来", "浏览器内核也没拿到榜单（" + why + "）。换一个榜，或者直接搜索书名。");
+                showEmpty("这个榜没加载出来", "浏览器内核也没拿到榜单（" + why + "）。如果内核里停在登录页，先在「我的 → 登录」里登一次再回来。");
             }
         });
     }

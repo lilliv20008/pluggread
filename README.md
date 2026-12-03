@@ -4,7 +4,7 @@
 
 ![icon](app/res/mipmap-xxxhdpi/ic_launcher.png)
 
-- 当前版本：**0.6**（versionCode 33），最低 Android 7.0 (API 24)，targetSdk 34
+- 当前版本：**0.7**（versionCode 34），最低 Android 7.0 (API 24)，targetSdk 34
 - 安装包：见 [Releases](../../releases)，文件名 `pluggread-<版本>.apk`
 - 包名：`com.yg.lightread`（覆盖安装可保留书架、登录态与阅读进度）
 
@@ -27,7 +27,7 @@
 |---|---|
 | 搜索 | 普通请求判定为占位页后，自动起一个 2×2、全透明的 `WebView` 加载同一条搜索地址，轮询页面里的 `/book/N.htm` 链接，抓到就关掉并铺进列表（`WebSearchEngine`） |
 | 分类 | 同一套内核，`runUrl` 直接加载 `articlelist.php` |
-| 排行榜 | 同一套内核，加载 `toplist.php?t=<key>`；六种榜共用这条兜底 |
+| 排行榜 | 同一套内核，加载 `/modules/article/toplist.php?t=<key>`；六种榜共用这条兜底 |
 | 封面 | 搜索结果行里没有图片，封面只印在详情页：`CoverFetch` 按顺序在后台打开每本书的详情页，抠出最大的图（过滤 logo/图标/横幅），抓一张换一张 |
 | 详情 | `/book/N.htm` 也被挡时，错误卡提供「在浏览器打开」，直接在内核里看原站页面 |
 | Cookie | 内核抓完 `flush` 并回写 `Store`，内核里过的验证和登录态留给后续普通请求 |
@@ -37,7 +37,7 @@
 不需要 Gradle，一条命令：
 
 ```bash
-SDK=/path/to/AndroidSdk VERSION_NAME=0.6 VERSION_CODE=33 bash build/build.sh
+SDK=/path/to/AndroidSdk VERSION_NAME=0.7 VERSION_CODE=34 bash build/build.sh
 ```
 
 流水线：`aapt2 compile → aapt2 link → javac → d8 → build/pack.py（塞 dex + 4 字节对齐）→ zipalign + apksigner`。
