@@ -1,0 +1,32 @@
+GET /modules/article/articlelist.php?class=0 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/articlelist.php?class=0 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /image/0/1/1s.jpg cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&submit=%CB%D1%CB%F7 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&submit=%CB%D1%CB%F7 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&submit=%E6%90%9C%E7%B4%A2 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /image/0/1/1s.jpg cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+pXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+ux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&page=1 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&submit=%CB%D1%CB%F7&do=search cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&page=1 cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/search.php?searchtype=articlename&searchkey=login&submit=%CB%D1%CB%F7&do=search cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+POST /modules/article/search.php cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE form={'searchtype': 'articlename', 'searchkey': 'login', 'submit': '����'}
+  -> search type=articlename key='login'
+POST /modules/article/search.php cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE form={'searchtype': 'articlename', 'searchkey': 'login', 'submit': '����'}
+  -> search type=articlename key='login'
+POST /modules/article/search.php cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE form={'searchtype': 'articlename', 'searchkey': 'login', 'submit': '搜索'}
+  -> search type=articlename key='login'
+  -> search type=articlename key='login'
+GET /login.php cookie=PHPSESSID=ky5zxz91sym94o92ahhot7gcct ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+  -> login page, sid=p3cnn0hfw551l77xmugd8fsmrn
+GET /checkcode.php cookie=PHPSESSID=p3cnn0hfw551l77xmugd8fsmrn ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+  -> checkcode for sid=p3cnn0hfw551l77xmugd8fsmrn code=m83n
+GET /favicon.ico cookie=PHPSESSID=p3cnn0hfw551l77xmugd8fsmrn ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /__codes cookie=- ua=curl/8.4.0
+POST /login.php?do=submit cookie=PHPSESSID=p3cnn0hfw551l77xmugd8fsmrn form={'username': 'testuser', 'checkcode': 'm83n', 'usecookie': '0', 'action': 'login', 'submit': ' �� ¼ '}
+  -> checkcode got='m83n' expect='m83n' sid=p3cnn0hfw551l77xmugd8fsmrn
+GET /index.php cookie=PHPSESSID=p3cnn0hfw551l77xmugd8fsmrn; jieqiUserInfo=jieqiUserName=testuser&jieqi ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /modules/article/articlelist.php?class=0 cookie=PHPSESSID=p3cnn0hfw551l77xmugd8fsmrn; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)
+GET /image/0/1/1s.jpg cookie=PHPSESSID=p3cnn0hfw551l77xmugd8fsmrn; cf_clearance=Cp_6kU7dn43VEA7JxeY641GtRPpXE ua=Mozilla/5.0 (Linux; Android 14; Pixel 8)

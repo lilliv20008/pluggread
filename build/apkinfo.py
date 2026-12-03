@@ -1,0 +1,1 @@
+import zipfile;z=zipfile.ZipFile(r"D:/lightread/LightRead-1.0.apk");print([(i.filename,i.file_size) for i in z.infolist()])

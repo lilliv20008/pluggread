@@ -1,0 +1,17 @@
+# 构建产物
+out/
+*.apk
+*.apk.idsig
+*.idsig
+
+# 签名文件
+*.keystore
+*.jks
+
+# 工具与缓存
+__pycache__/
+*.pyc
+.idea/
+.gradle/
+local.properties
+test/**/__pycache__/
