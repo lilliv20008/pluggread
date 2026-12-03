@@ -64,6 +64,7 @@ public final class WebSearchEngine {
         BookScrape.lastUrl = url;
         BookScrape.lastRows = 0;
         BookScrape.lastSample = "";
+        BookScrape.lastTitle = "";
 
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -134,7 +135,7 @@ public final class WebSearchEngine {
         if (done) return;
         BookScrape.lastRows = books.size();
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < books.size() && i < 3; i++) {
+        for (int i = 0; i < books.size() && i < 5; i++) {
             Models.Book b = books.get(i);
             if (i > 0) sb.append(" / ");
             sb.append(b.title);
@@ -142,8 +143,23 @@ public final class WebSearchEngine {
         }
         BookScrape.lastSample = sb.toString();
         syncCookie();
-        stop();
         cb.onBooks(books);
+        // 页面标题另取一次：榜单页/登录页/首页一眼能分出来，抓错页时不用再猜。
+        // 回调可能不来（页面正在跳转），所以挂一个兜底定时器，到点直接收工。
+        final boolean[] closed = { false };
+        h.postDelayed(new Runnable() {
+            public void run() { if (!closed[0]) { closed[0] = true; stop(); } }
+        }, 500);
+        try {
+            web.evaluateJavascript("document.title", new ValueCallback<String>() {
+                public void onReceiveValue(String v) {
+                    BookScrape.lastTitle = v == null ? "" : BookScrape.unescape(v.replace("\"", ""));
+                    if (!closed[0]) { closed[0] = true; stop(); }
+                }
+            });
+        } catch (Throwable ignored) {
+            if (!closed[0]) { closed[0] = true; stop(); }
+        }
     }
 
     private void fail(String why) {

@@ -296,6 +296,7 @@ public class MeTab extends LinearLayout {
     private String scrapeText() {
         StringBuilder sb = new StringBuilder();
         sb.append("地址：").append(BookScrape.lastUrl).append('\n');
+        if (BookScrape.lastTitle.length() > 0) sb.append("页面：").append(BookScrape.lastTitle).append('\n');
         sb.append("抓到：").append(BookScrape.lastRows).append(" 本\n");
         sb.append("样本：").append(BookScrape.lastSample).append('\n');
         sb.append("站点：").append(store.siteBase()).append('\n');

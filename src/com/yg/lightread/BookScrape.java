@@ -21,6 +21,8 @@ public final class BookScrape {
     public static String lastUrl = "";
     public static int lastRows = 0;
     public static String lastSample = "";
+    /** 抓取那一刻页面自己的标题——用来确认打开的是不是榜单页，而不是登录页/首页。 */
+    public static String lastTitle = "";
 
     public static String url(String base, String key, boolean author) {
         return base + "/modules/article/search.php?searchtype=" + (author ? "author" : "articlename")

@@ -795,7 +795,7 @@ public class StoreTab extends LinearLayout {
         box.setPadding(Ui.dp(act, 20), Ui.dp(act, 4), Ui.dp(act, 20), Ui.dp(act, 6));
 
         box.addView(Widgets.sectionTitle(act, "连载状态", p.sub));
-        final FlowRow stRow = chipRow(STATUS_NAMES, filterStatus, true);
+        final FlowRow stRow = chipRow(STATUS_NAMES, statusLabels(), filterStatus, true);
         box.addView(stRow);
 
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -814,9 +814,9 @@ public class StoreTab extends LinearLayout {
         }
 
         TextView note = new TextView(act);
-        note.setText(known
-                ? "按列表里已有的信息筛；站点没标状态或字数的书会保留。"
-                : "这个列表站点没给状态和字数，选了可能看不出变化。换一批书目再试更准。");
+        note.setText(rawBooks.isEmpty() ? "列表还没加载出来，等书目出来再筛。"
+                : (known ? statusMix() + "\n站点没标状态或字数的书会保留。"
+                         : "这个列表站点没给状态和字数，选了可能看不出变化。换一批书目再试更准。"));
         note.setTextSize(11.5f);
         note.setTextColor(Ui.alpha(p.sub, 0.9f));
         note.setLineSpacing(Ui.dp(act, 3), 1f);
@@ -850,11 +850,15 @@ public class StoreTab extends LinearLayout {
     }
 
     private FlowRow chipRow(final String[] names, int sel, final boolean isStatus) {
+        return chipRow(names, null, sel, isStatus);
+    }
+
+    private FlowRow chipRow(final String[] names, final String[] labels, int sel, final boolean isStatus) {
         FlowRow row = new FlowRow(act, Ui.dp(act, 8), Ui.dp(act, 8));
         row.setPadding(0, Ui.dp(act, 8), 0, 0);
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
-            TextView c = Widgets.chip(act, names[i], i == sel, p);
+            TextView c = Widgets.chip(act, labels != null && i < labels.length ? labels[i] : names[i], i == sel, p);
             c.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (isStatus) filterStatus = idx; else filterLen = idx;
@@ -883,10 +887,42 @@ public class StoreTab extends LinearLayout {
     private void afterFilterChanged() {
         refreshPills();
         applyFilter();
-        if (!rawBooks.isEmpty()) {
+        // 筛空了就别急着收空态：applyFilter 刚把「没有符合条件」立起来，
+        // 这里无条件 hideEmpty 会把它按回去，界面上只剩一张空白卡片。
+        if (!rawBooks.isEmpty() && adapter != null && adapter.getCount() > 0) {
             hideEmpty();
             hideError();
         }
+    }
+
+    /** 胶囊上带数量：一眼看出哪个条件筛得动、哪个是 0。 */
+    private String[] statusLabels() {
+        if (rawBooks.isEmpty()) return null;
+        int run = 0, done = 0;
+        for (int i = 0; i < rawBooks.size(); i++) {
+            Models.Book b = rawBooks.get(i);
+            if (b == null) continue;
+            String s = b.status == null ? "" : b.status;
+            if (s.contains("连载")) run++;
+            else if (s.contains("完结")) done++;
+        }
+        return new String[] { "全部 " + rawBooks.size(), "连载中 " + run, "已完结 " + done };
+    }
+
+    /** 这批书在站点上到底标了什么，直接算给用户看——省得「筛了不动」变成猜谜。 */
+    private String statusMix() {
+        int run = 0, done = 0, none = 0, chars = 0;
+        for (int i = 0; i < rawBooks.size(); i++) {
+            Models.Book b = rawBooks.get(i);
+            if (b == null) continue;
+            String s = b.status == null ? "" : b.status;
+            if (s.contains("连载")) run++;
+            else if (s.contains("完结")) done++;
+            else none++;
+            if (b.chars != null && b.chars.length() > 0) chars++;
+        }
+        return "这批 " + rawBooks.size() + " 本：连载中 " + run + "、已完结 " + done
+                + "、未标注 " + none + "；字数标注 " + chars + " 本。";
     }
 
     /** 站点给的是原始列表，筛选只在本地过一遍：不破坏「找到 N 本」的语义。 */
@@ -907,7 +943,10 @@ public class StoreTab extends LinearLayout {
             status.setText("筛出 " + out.size() + " / " + rawBooks.size() + " 本 · " + filterSummary());
         }
         if (filtering && !rawBooks.isEmpty() && out.isEmpty()) {
-            showEmpty("这些书都不符合筛选条件", "当前列表里没有符合条件的书，放宽一点或者清除筛选。", "清除筛选",
+            String head = filterLen == 0
+                    ? ("这 " + rawBooks.size() + " 本里没有「" + STATUS_NAMES[filterStatus] + "」")
+                    : "这些书都不符合筛选条件";
+            showEmpty(head, statusMix() + "\n放宽一点，或者清除筛选。", "清除筛选",
                     new View.OnClickListener() {
                         public void onClick(View v) {
                             filterStatus = 0;
