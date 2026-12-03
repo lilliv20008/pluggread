@@ -1,3 +1,29 @@
+# 0.11 — 「一点搜索就闪退」的栈，找到了
+
+用户回传的崩溃日志（v0.1 时期，问题一直在）：
+
+```
+java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0
+    at com.yg.lightread.BookAdapter.getItemId(Adapters.java:89)
+    at android.widget.AbsListView.setSelectionFromTop(AbsListView.java:7873)
+    at android.widget.ListView.setSelection(ListView.java:2202)
+    at com.yg.lightread.StoreTab$10.ok(StoreTab.java:429)
+```
+
+`getItemId` 写的是 `return data.get(i).aid;`。`ListView.setSelection(0)` 在**空适配器**上
+也会来问第 0 项的 id，于是 `ArrayList.get(0)` 直接越界——搜索结果为空（或筛选筛空）时
+一滚到顶部就崩，这就是「一点搜索就闪退」的全部原因。
+
+现在 `BookAdapter` 与书架的 `ShelfAdapter` 都做了边界检查：
+
+```java
+public long getItemId(int i) { return i >= 0 && i < data.size() ? data.get(i).aid : -1L; }
+```
+
+`getItem` 同样返回 null 而不是抛异常。ListView 问不存在的行时得到 -1，不会再有异常。
+
+---
+
 # 0.10 — 筛选筛空 / 空态是一张白卡片
 
 真机（0.9）：点「连载中」→ 状态行写「筛出 0 / 20 本 · 连载中」，下面是一张**没有字的空白卡片**。

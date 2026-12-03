@@ -4,7 +4,7 @@
 
 ![icon](app/res/mipmap-xxxhdpi/ic_launcher.png)
 
-- 当前版本：**0.10**（versionCode 37），最低 Android 7.0 (API 24)，targetSdk 34
+- 当前版本：**0.11**（versionCode 38），最低 Android 7.0 (API 24)，targetSdk 34
 - 安装包：见 [Releases](../../releases)，文件名 `pluggread-<版本>.apk`
 - 包名：`com.yg.lightread`（覆盖安装可保留书架、登录态与阅读进度）
 
@@ -37,7 +37,7 @@
 不需要 Gradle，一条命令：
 
 ```bash
-SDK=/path/to/AndroidSdk VERSION_NAME=0.10 VERSION_CODE=37 bash build/build.sh
+SDK=/path/to/AndroidSdk VERSION_NAME=0.11 VERSION_CODE=38 bash build/build.sh
 ```
 
 流水线：`aapt2 compile → aapt2 link → javac → d8 → build/pack.py（塞 dex + 4 字节对齐）→ zipalign + apksigner`。

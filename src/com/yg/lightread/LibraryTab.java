@@ -257,8 +257,8 @@ public class LibraryTab extends LinearLayout {
         void setItems(List<Models.ShelfItem> l) { items = l == null ? new ArrayList<Models.ShelfItem>() : l; notifyDataSetChanged(); }
 
         public int getCount() { return items.size(); }
-        public Object getItem(int i) { return items.get(i); }
-        public long getItemId(int i) { return items.get(i).aid; }
+        public Object getItem(int i) { return i >= 0 && i < items.size() ? items.get(i) : null; }
+        public long getItemId(int i) { return i >= 0 && i < items.size() ? items.get(i).aid : -1L; }
 
         public View getView(int index, View convert, ViewGroup parent) {
             LinearLayout cell;

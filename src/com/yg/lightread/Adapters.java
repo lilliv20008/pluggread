@@ -96,8 +96,13 @@ class BookAdapter extends BaseAdapter {
     }
 
     public int getCount() { return data.size(); }
-    public Object getItem(int i) { return data.get(i); }
-    public long getItemId(int i) { return data.get(i).aid; }
+    public Object getItem(int i) { return i >= 0 && i < data.size() ? data.get(i) : null; }
+
+    // ListView 在空列表上也可能来问第 0 项的 id（setSelection 会先取一次），
+    // 这里必须容忍越界，否则「搜完顺手滚到顶部」就是一次 IndexOutOfBounds 崩溃。
+    public long getItemId(int i) {
+        return i >= 0 && i < data.size() ? data.get(i).aid : -1L;
+    }
 
     public View getView(int index, View convert, ViewGroup parent) {
         try {
