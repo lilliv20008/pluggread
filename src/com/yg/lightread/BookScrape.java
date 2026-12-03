@@ -19,23 +19,36 @@ public final class BookScrape {
 
     /** 扫全页的书目链接；单元格里的「作者 ：X 状态：Y」一起带走。 */
     public static final String JS =
-            "(function(){var seen={};var as=document.querySelectorAll('a[href]');" +
-            "for(var i=0;i<as.length;i++){var h=as[i].getAttribute('href')||'';" +
-            "var m=h.match(/\\/book\\/(\\d+)\\.htm/);if(!m)continue;var id=m[1];" +
-            "var t=(as[i].textContent||'').replace(/\\s+/g,' ').trim();" +
-            "if(!t){var im=as[i].querySelector('img');if(im){t=(im.getAttribute('alt')||im.getAttribute('title')||'').trim();}}" +
-            "var cell=(as[i].closest?as[i].closest('td'):null)||as[i].parentNode;" +
-            "var extra=cell?(cell.textContent||'').replace(/\\s+/g,' ').trim():'';" +
-            "if(extra.length>140)extra=extra.substring(0,140);" +
-            "var im2=as[i].querySelector('img')||(cell?cell.querySelector('img'):null);" +
-            "var src=im2?(im2.getAttribute('src')||im2.getAttribute('data-src')||im2.getAttribute('data-original')||''):'';" +
-            "if(src.length>0&&src.indexOf('http')!==0){try{src=new URL(src,location.href).href;}catch(e2){src='';}}" +
-            "var am=extra.match(/作者\\s*[：:]\\s*([^\\s]+)/);var au=am?am[1]:'';" +
-            "var sm=extra.match(/状态\\s*[：:]\\s*([^\\s]+)/);var st=sm?sm[1]:'';" +
-            "if(seen[id]){if(!seen[id].t&&t)seen[id].t=t;if(!seen[id].a&&au)seen[id].a=au;if(!seen[id].s&&st)seen[id].s=st;if(!seen[id].c&&src)seen[id].c=src;continue;}" +
-            "seen[id]={t:t,a:au,s:st,c:src};}" +
-            "var r=[];for(var k in seen){r.push(k+'\\t'+seen[k].t+'\\t'+seen[k].a+'\\t'+seen[k].s+'\\t'+seen[k].c);}" +
-            "return r.join('\\n');})()";
+            "(function(){"
+            // 只取「书最多的那张表」：排行榜/分类页的侧栏也全是 /book/N.htm，
+            // 全页扫会把侧栏先抓到，导致六个榜单抓出来一模一样。
+            + "function hits(root){var out=[];if(!root||!root.querySelectorAll)return out;"
+            + "var as=root.querySelectorAll('a[href]');"
+            + "for(var i=0;i<as.length;i++){var h=as[i].getAttribute('href')||'';"
+            + "if(!/\\/book\\/\\d+\\.htm/.test(h))continue;out.push(as[i]);}return out;}"
+            + "var scope=document;var best=0;var ts=document.getElementsByTagName('table');"
+            + "for(var i=0;i<ts.length;i++){var n=hits(ts[i]).length;if(n>best){best=n;scope=ts[i];}}"
+            + "if(best<4)scope=document;"
+            + "var list=hits(scope);var seen={};var order=[];"
+            + "for(var i=0;i<list.length;i++){var a=list[i];var h=a.getAttribute('href')||'';"
+            + "var m=h.match(/\\/book\\/(\\d+)\\.htm/);if(!m)continue;var id=m[1];"
+            + "var t=(a.textContent||'').replace(/\\s+/g,' ').trim();"
+            + "if(!t){var im=a.querySelector('img');if(im){t=(im.getAttribute('alt')||im.getAttribute('title')||'').trim();}}"
+            + "var cell=(a.closest?a.closest('td'):null)||a.parentNode;"
+            + "var extra=cell?(cell.textContent||'').replace(/\\s+/g,' ').trim():'';"
+            + "if(extra.length>140)extra=extra.substring(0,140);"
+            + "var im2=a.querySelector('img')||(cell?cell.querySelector('img'):null);"
+            + "var src=im2?(im2.getAttribute('src')||im2.getAttribute('data-src')||im2.getAttribute('data-original')||''):'';"
+            + "if(src.length>0&&src.indexOf('http')!==0){try{src=new URL(src,location.href).href;}catch(e2){src='';}}"
+            + "var am=extra.match(/作者\\s*[：:]\\s*([^\\s]+)/);var au=am?am[1]:'';"
+            + "var sm=extra.match(/状态\\s*[：:]\\s*([^\\s]+)/);var st=sm?sm[1]:'';"
+            + "if(!seen[id]){seen[id]={t:'',a:'',s:'',c:''};order.push(id);}"
+            + "if(!seen[id].t&&t)seen[id].t=t;if(!seen[id].a&&au)seen[id].a=au;"
+            + "if(!seen[id].s&&st)seen[id].s=st;if(!seen[id].c&&src)seen[id].c=src;}"
+            // 顺序按出现顺序，不能 for-in（数字键会被浏览器排成升序）
+            + "var r=[];for(var i=0;i<order.length;i++){var k=order[i];var v=seen[k];"
+            + "r.push(k+'\\t'+v.t+'\\t'+v.a+'\\t'+v.s+'\\t'+v.c);}"
+            + "return r.join('\\n');})()";
 
     public static List<Models.Book> parse(String json) {
         List<Models.Book> out = new ArrayList<Models.Book>();

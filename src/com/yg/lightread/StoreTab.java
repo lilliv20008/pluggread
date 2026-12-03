@@ -804,22 +804,48 @@ public class StoreTab extends LinearLayout {
         final FlowRow lnRow = chipRow(LEN_NAMES, filterLen, false);
         box.addView(lnRow);
 
+        // 这批书目到底有没有可筛的信息：站点列表页经常不给状态和字数，
+        // 不给的时候筛选就是「筛了不动」，得提前说清楚，别让人以为按钮坏了。
+        boolean known = false;
+        for (int i = 0; i < rawBooks.size(); i++) {
+            Models.Book b = rawBooks.get(i);
+            if (b == null) continue;
+            if ((b.status != null && b.status.length() > 0) || (b.chars != null && b.chars.length() > 0)) { known = true; break; }
+        }
+
         TextView note = new TextView(act);
-        note.setText("按列表里已有的信息筛；站点没标状态或字数的书会保留。");
+        note.setText(known
+                ? "按列表里已有的信息筛；站点没标状态或字数的书会保留。"
+                : "这个列表站点没给状态和字数，选了可能看不出变化。换一批书目再试更准。");
         note.setTextSize(11.5f);
         note.setTextColor(Ui.alpha(p.sub, 0.9f));
         note.setLineSpacing(Ui.dp(act, 3), 1f);
         note.setPadding(0, Ui.dp(act, 12), 0, 0);
         box.addView(note);
 
-        Sheet.show(act, "筛选", null, box, "重置", new Sheet.Done() {
-            public void done() {
+        // 重置放成正文里的小字，主按钮留给「完成」——主按钮叫「重置」时，
+        // 选完条件顺手一按就把刚选的全清了，看起来就像「筛选没反应」。
+        TextView reset = new TextView(act);
+        reset.setText("清除筛选条件");
+        reset.setTextSize(13f);
+        reset.setTypeface(Ui.medium());
+        reset.setTextColor(p.accent);
+        reset.setGravity(Gravity.RIGHT);
+        reset.setIncludeFontPadding(false);
+        reset.setPadding(0, Ui.dp(act, 14), 0, 0);
+        reset.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
                 filterStatus = 0;
                 filterLen = 0;
                 paintChips(stRow, STATUS_NAMES, 0);
                 paintChips(lnRow, LEN_NAMES, 0);
                 afterFilterChanged();
             }
+        });
+        box.addView(reset);
+
+        Sheet.show(act, "筛选", null, box, "完成", new Sheet.Done() {
+            public void done() { /* 选的时候已经生效了 */ }
         });
     }
 
