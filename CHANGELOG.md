@@ -1,3 +1,65 @@
+# 0.6 — 排行榜 / 筛选
+
+## 1. 排行榜
+
+站点侧入口是 `toplist.php?t=<key>`，六种榜：
+
+| key | 名称 |
+|---|---|
+| allvisit | 总点击 |
+| allvote | 总推荐 |
+| monthvisit | 月点击 |
+| weekvisit | 周点击 |
+| dayvisit | 日点击 |
+| postdate | 最近更新 |
+
+`Wenku.java` 新增常量与三个工具方法：
+
+```java
+public static final String[] TOP_KEYS  = { "allvisit", "allvote", "monthvisit", "weekvisit", "dayvisit", "postdate" };
+public static final String[] TOP_NAMES = { "总点击", "总推荐", "月点击", "周点击", "日点击", "最近更新" };
+public static String toplistUrl(String key);   // base() + "/toplist.php?t=" + key
+public static List<Models.Book> toplist(String key) throws Exception;
+```
+
+界面上 `StoreTab` 把原来只做「分类浏览」的 `browse()` 拆成两层：
+
+- `browse(int classId)` → 分发：`topKey != null` 走榜单，否则走分类；
+- `browseClass(int classId)` → 原来的分类逻辑，未改一行；
+- `loadCurrent()` → 刷新按钮、分类胶囊点击、清除搜索都走这里，保证「当前视角」不变。
+
+按钮文案直接反映状态：`排行榜` / `排行 · 总点击`，选中态是实心强调色胶囊，未选中是描边胶囊。
+
+榜单同样会被 42 字节占位页挡：`loadTop()` 里 `Wenku.lastMiss == MISS_BLOCK` 时交给 `browserTop()`，
+用 `WebSearchEngine.runUrl(toplistUrl(key))` 在内核里加载同一个地址并轮询书目。
+`MISS_LOGIN` 则给「去浏览器登录」，与分类浏览一致。
+
+## 2. 筛选
+
+两维、纯本地：
+
+- 连载状态：全部 / 连载中 / 已完结（匹配 `Book.status` 里的「连载」「完结」）；
+- 字数：不限 / 30 万 / 60 万 / 100 万以上（`charsOf()` 认 `1234567字`、`123.4万字`，含「万」乘 10000）。
+
+**为什么本地筛**：站点列表页一次只有一页结果，参数化的筛选要重新请求、而且被占位页挡住时还要再走一次内核；
+本地筛即时、可撤销，也不改变「找到 N 本」的语义。列表上方显示 `筛出 M / N 本 · 连载中 · 30 万字以上`。
+字数未知（站点没标）的书**保留**，不静默丢弃。
+
+```java
+private void setBooks(List<Models.Book> books) { rawBooks = books; applyFilter(); }
+private boolean passFilter(Models.Book b);
+private long charsOf(String s);
+```
+
+筛到 0 本时不是空白页，而是「这些书都不符合筛选条件」+「清除筛选」。
+
+## 3. 分类假数据
+
+`Wenku.categories()` 原来在解析失败时编造 `校园/恋爱/…` 这类假分类和假 id，
+点进去是错的书架。现在只保留「全部」，解析不出就不显示分类。
+
+---
+
 # 1.3 — 翻页动画 / 书架逻辑
 
 ## 1. 看过的书自动进书架（用户要求：只有点了「加入书架」才进）

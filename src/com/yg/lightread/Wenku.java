@@ -209,11 +209,42 @@ public final class Wenku {
         return out;
     }
 
-    public static List<Models.Book> browse(int classId, int page) throws IOException {
+    /** 列表类请求（分类/排行）也顺手判一次缺席原因：StoreTab 据此决定要不要换浏览器内核。 */
+    private static void markMiss(String body) {
+        if (body == null) { lastMiss = MISS_BLOCK; return; }
+        String low = body.toLowerCase();
+        if (low.contains("frmlogin") || low.contains("login.php")) { lastMiss = MISS_LOGIN; return; }
+        lastMiss = body.length() < 120 ? MISS_BLOCK : MISS_NONE;
+    }
+
+    public static String classUrl(int classId, int page) {
         StringBuilder sb = new StringBuilder(base() + "/modules/article/articlelist.php?class=" + classId);
         if (page > 1) sb.append("&page=").append(page);
-        Net.Resp r = Net.get(sb.toString());
+        return sb.toString();
+    }
+
+    public static List<Models.Book> browse(int classId, int page) throws IOException {
+        return listing(classUrl(classId, page));
+    }
+
+    /** 排行榜：站点 toplist.php?t=allvisit|allvote|monthvisit|weekvisit|dayvisit|postdate。 */
+    public static final String[] TOP_KEYS = { "allvisit", "allvote", "monthvisit", "weekvisit", "dayvisit", "postdate" };
+    public static final String[] TOP_NAMES = { "总点击", "总推荐", "月点击", "周点击", "日点击", "最近更新" };
+
+    public static String toplistUrl(String key) {
+        return base() + "/toplist.php?t=" + (key == null || key.length() == 0 ? "allvisit" : key);
+    }
+
+    public static List<Models.Book> toplist(String key) throws IOException {
+        return listing(toplistUrl(key));
+    }
+
+    /** 分类页和排行榜页结构一样（一堆 /book/N.htm 行），走同一套解析。 */
+    private static List<Models.Book> listing(String url) throws IOException {
+        lastMiss = MISS_NONE;
+        Net.Resp r = Net.get(url);
         needLogin(r);
+        markMiss(r.body);
         List<Models.Book> out = parseList(r.body);
         if (out.isEmpty()) out = linkFallback(r.body);
         return out;
@@ -234,10 +265,7 @@ public final class Wenku {
                 if (!dup) out.add(new Models.Cat(id, name));
             }
         } catch (Exception ignored) { }
-        if (out.size() <= 1) {
-            String[] names = new String[] { "校园", "恋爱", "魔法", "奇幻", "科幻", "战争", "悬疑", "推理", "恐怖", "惊悚" };
-            for (int i = 0; i < names.length; i++) out.add(new Models.Cat(i + 1, names[i]));
-        }
+        // 站点被挡时宁可只留「全部」，也不编造 id：假分类只会把用户送进错误的书架。
         return out;
     }
 

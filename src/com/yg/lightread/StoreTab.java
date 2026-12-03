@@ -43,6 +43,15 @@ public class StoreTab extends LinearLayout {
     private TabView tabAuthor;
     /** 每次发起加载自增；回来的结果序号不匹配就丢弃（避免旧请求盖掉新内容）。 */
     private int loadSeq = 0;
+    /** 排行榜 key（null = 按分类浏览），对应 Wenku.TOP_KEYS。 */
+    private String topKey = null;
+    private TextView rankBtn, filterBtn;
+    /** 筛选：0 全部 / 1 连载中 / 2 已完结。 */
+    private int filterStatus = 0;
+    /** 筛选：0 不限 / 1 30万+ / 2 60万+ / 3 100万+。 */
+    private int filterLen = 0;
+    /** 站点返回的原始列表；筛选只在本地过一遍，不重新请求。 */
+    private List<Models.Book> rawBooks = new ArrayList<Models.Book>();
 
     public StoreTab(Activity a, Ui.Pal pal) {
         super(a);
@@ -78,7 +87,7 @@ public class StoreTab extends LinearLayout {
         refresh.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 loadCategories();
-                browse(activeClass);
+                loadCurrent();
             }
         });
         headRow.addView(refresh);
@@ -130,7 +139,7 @@ public class StoreTab extends LinearLayout {
             public void onClick(View v) {
                 et.setText("");
                 hideError();
-                browse(activeClass);
+                loadCurrent();
             }
         });
         bar.addView(clearBtn);
@@ -150,6 +159,30 @@ public class StoreTab extends LinearLayout {
         mlp.topMargin = Ui.dp(a, 10);
         addView(modeRow, mlp);
         applyMode();
+
+        // 排行榜 / 筛选：两个文字胶囊。放在搜索范围下面单独一行，不去挤分类胶囊
+        LinearLayout tools = new LinearLayout(a);
+        tools.setOrientation(HORIZONTAL);
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.leftMargin = Ui.dp(a, Ui.GUTTER + 2);
+        tlp.topMargin = Ui.dp(a, 8);
+
+        rankBtn = toolPill("排行榜");
+        rankBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { pickRank(); }
+        });
+        tools.addView(rankBtn);
+
+        filterBtn = toolPill("筛选");
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.leftMargin = Ui.dp(a, 8);
+        filterBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { pickFilter(); }
+        });
+        tools.addView(filterBtn, flp);
+        addView(tools, tlp);
+        refreshPills();
 
         chipBar = new LinearLayout(a);
         chipBar.setOrientation(HORIZONTAL);
@@ -214,7 +247,19 @@ public class StoreTab extends LinearLayout {
         addView(stack, slp);
 
         loadCategories();
-        browse(0);
+        loadCurrent();
+    }
+
+    /** 工具条上的小胶囊：默认描边 + 强调色文字，选中后变成实心。 */
+    private TextView toolPill(String label) {
+        TextView t = new TextView(act);
+        t.setText(label);
+        t.setTextSize(13.5f);
+        t.setTypeface(Ui.medium());
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setPadding(Ui.dp(act, 14), Ui.dp(act, 8), Ui.dp(act, 14), Ui.dp(act, 8));
+        return t;
     }
 
     private String siteHost() {
@@ -365,7 +410,7 @@ public class StoreTab extends LinearLayout {
         try {
             hideError();
             hideEmpty();
-            adapter.setData(books);
+            setBooks(books);
             status.setVisibility(View.VISIBLE);
             status.setText("浏览器内核抓到 " + books.size() + " 本");
             list.setSelection(0);
@@ -411,8 +456,10 @@ public class StoreTab extends LinearLayout {
                     chip.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View v) {
                             activeClass = cat.id;
+                            topKey = null;
+                            refreshPills();
                             refreshChips();
-                            browse(cat.id);
+                            loadCurrent();
                         }
                     });
                     chipBar.addView(chip);
@@ -426,7 +473,7 @@ public class StoreTab extends LinearLayout {
             View v = chipBar.getChildAt(i);
             if (v instanceof TextView && v.getTag() != null) {
                 TextView t = (TextView) v;
-                boolean sel = ((Integer) t.getTag()) == activeClass;
+                boolean sel = topKey == null && ((Integer) t.getTag()) == activeClass;
                 t.setBackground(sel ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, p.dark ? p.sep : 0xFFE6E6EC));
                 t.setTextColor(sel ? p.onAccent : p.text);
             }
@@ -518,7 +565,7 @@ public class StoreTab extends LinearLayout {
               if (seq != loadSeq) return;
               try {
                 hideError();
-                adapter.setData(books);
+                setBooks(books);
                 if (!books.isEmpty()) {
                     status.setText((byAuthor ? "作者「" : "「") + key + "」找到 " + books.size() + " 本");
                     hideEmpty();
@@ -571,7 +618,7 @@ public class StoreTab extends LinearLayout {
                 try {
                     hideError();
                     hideEmpty();
-                    adapter.setData(books);
+                    setBooks(books);
                     status.setVisibility(View.VISIBLE);
                     status.setText((byAuthor ? "作者「" : "「") + key + "」找到 " + books.size() + " 本");
                     list.setSelection(0);
@@ -594,7 +641,18 @@ public class StoreTab extends LinearLayout {
         });
     }
 
+    /** 当前视角：有排行 key 就加载榜单，否则加载分类。 */
+    private void loadCurrent() {
+        if (topKey != null) loadTop(topKey);
+        else browse(activeClass);
+    }
+
     private void browse(final int classId) {
+        if (topKey != null) { loadTop(topKey); return; }
+        browseClass(classId);
+    }
+
+    private void browseClass(final int classId) {
         final int seq = ++loadSeq;
         status.setVisibility(View.VISIBLE);
         status.setText("加载中…");
@@ -604,7 +662,7 @@ public class StoreTab extends LinearLayout {
             public void ok(List<Models.Book> books) {
                 if (seq != loadSeq) return;
                 hideError();
-                adapter.setData(books);
+                setBooks(books);
                 if (books.isEmpty() && Wenku.lastMiss == Wenku.MISS_BLOCK) {
                     browserBrowse(classId, seq);
                     return;
@@ -660,7 +718,7 @@ public class StoreTab extends LinearLayout {
                 try {
                     hideError();
                     hideEmpty();
-                    adapter.setData(books);
+                    setBooks(books);
                     status.setVisibility(View.VISIBLE);
                     status.setText("浏览器内核加载到 " + books.size() + " 本");
                     list.setSelection(0);
@@ -674,6 +732,281 @@ public class StoreTab extends LinearLayout {
                 status.setVisibility(View.GONE);
                 showEmpty("这一类暂时没有内容",
                         "浏览器内核也没加载出来（" + why + "）。换个分类，或者直接搜书名。", null, null, null, false);
+            }
+        });
+    }
+
+    // ==================================================================
+    //  排行榜 / 筛选
+    // ==================================================================
+
+    private static final String[] STATUS_NAMES = { "全部", "连载中", "已完结" };
+    private static final String[] LEN_NAMES = { "不限", "30 万字以上", "60 万字以上", "100 万字以上" };
+
+    /** 两个胶囊的选中态：排行榜显示当前榜名，筛选只在有条件下才点亮。 */
+    private void refreshPills() {
+        int border = p.dark ? p.sep : 0xFFE6E6EC;
+        if (rankBtn != null) {
+            boolean on = topKey != null;
+            rankBtn.setText(on ? "排行 · " + Wenku.TOP_NAMES[topIndex()] : "排行榜");
+            rankBtn.setTextColor(on ? p.onAccent : p.accent);
+            rankBtn.setBackground(on ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, border));
+        }
+        if (filterBtn != null) {
+            boolean on = filterStatus != 0 || filterLen != 0;
+            filterBtn.setText(on ? "已筛选" : "筛选");
+            filterBtn.setTextColor(on ? p.onAccent : p.accent);
+            filterBtn.setBackground(on ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, border));
+        }
+    }
+
+    private int topIndex() {
+        for (int i = 0; i < Wenku.TOP_KEYS.length; i++) if (Wenku.TOP_KEYS[i].equals(topKey)) return i;
+        return 0;
+    }
+
+    /** 排行榜：站点 toplist.php 的六个榜；第一项是撤销。 */
+    private void pickRank() {
+        String[] items = new String[Wenku.TOP_NAMES.length + 1];
+        items[0] = "回到分类浏览";
+        for (int i = 0; i < Wenku.TOP_NAMES.length; i++) items[i + 1] = "按" + Wenku.TOP_NAMES[i] + "排行";
+        int sel = topKey == null ? 0 : topIndex() + 1;
+        Sheet.list(act, "排行榜", items, sel, new Sheet.Picked() {
+            public void onPick(int index) {
+                if (index == 0) {
+                    topKey = null;
+                } else {
+                    topKey = Wenku.TOP_KEYS[index - 1];
+                    activeClass = 0;
+                }
+                filterStatus = 0;
+                filterLen = 0;
+                refreshPills();
+                refreshChips();
+                loadCurrent();
+            }
+        });
+    }
+
+    /** 筛选：状态 + 字数，点一下就生效，不重新请求。 */
+    private void pickFilter() {
+        LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(act, 20), Ui.dp(act, 4), Ui.dp(act, 20), Ui.dp(act, 6));
+
+        box.addView(Widgets.sectionTitle(act, "连载状态", p.sub));
+        final LinearLayout stRow = chipRow(STATUS_NAMES, filterStatus, true);
+        box.addView(stRow);
+
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gap.topMargin = Ui.dp(act, 14);
+        box.addView(Widgets.sectionTitle(act, "字数", p.sub), gap);
+        final LinearLayout lnRow = chipRow(LEN_NAMES, filterLen, false);
+        box.addView(lnRow);
+
+        TextView note = new TextView(act);
+        note.setText("按列表里已有的信息筛；站点没标状态或字数的书会保留。");
+        note.setTextSize(11.5f);
+        note.setTextColor(Ui.alpha(p.sub, 0.9f));
+        note.setLineSpacing(Ui.dp(act, 3), 1f);
+        note.setPadding(0, Ui.dp(act, 12), 0, 0);
+        box.addView(note);
+
+        Sheet.show(act, "筛选", null, box, "重置", new Sheet.Done() {
+            public void done() {
+                filterStatus = 0;
+                filterLen = 0;
+                paintChips(stRow, STATUS_NAMES, 0);
+                paintChips(lnRow, LEN_NAMES, 0);
+                afterFilterChanged();
+            }
+        });
+    }
+
+    private LinearLayout chipRow(final String[] names, int sel, final boolean isStatus) {
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(HORIZONTAL);
+        row.setPadding(0, Ui.dp(act, 8), 0, 0);
+        for (int i = 0; i < names.length; i++) {
+            final int idx = i;
+            TextView c = Widgets.chip(act, names[i], i == sel, p);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Ui.dp(act, 8);
+            c.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (isStatus) filterStatus = idx; else filterLen = idx;
+                    View parent = (View) v.getParent();
+                    if (parent instanceof LinearLayout) paintChips((LinearLayout) parent, names, idx);
+                    afterFilterChanged();
+                }
+            });
+            row.addView(c, lp);
+        }
+        return row;
+    }
+
+    private void paintChips(LinearLayout row, String[] names, int sel) {
+        if (row == null) return;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (!(v instanceof TextView)) continue;
+            TextView t = (TextView) v;
+            boolean on = i == sel;
+            t.setTextColor(on ? p.onAccent : p.text);
+            t.setBackground(on ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, p.dark ? p.sep : 0xFFE6E6EC));
+        }
+    }
+
+    private void afterFilterChanged() {
+        refreshPills();
+        applyFilter();
+        if (!rawBooks.isEmpty()) {
+            hideEmpty();
+            hideError();
+        }
+    }
+
+    /** 站点给的是原始列表，筛选只在本地过一遍：不破坏「找到 N 本」的语义。 */
+    private void setBooks(List<Models.Book> books) {
+        rawBooks = books == null ? new ArrayList<Models.Book>() : books;
+        applyFilter();
+    }
+
+    private void applyFilter() {
+        List<Models.Book> out = new ArrayList<Models.Book>();
+        for (int i = 0; i < rawBooks.size(); i++) {
+            if (passFilter(rawBooks.get(i))) out.add(rawBooks.get(i));
+        }
+        adapter.setData(out);
+        boolean filtering = filterStatus != 0 || filterLen != 0;
+        if (filtering && !rawBooks.isEmpty()) {
+            status.setVisibility(View.VISIBLE);
+            status.setText("筛出 " + out.size() + " / " + rawBooks.size() + " 本 · " + filterSummary());
+        }
+        if (filtering && !rawBooks.isEmpty() && out.isEmpty()) {
+            showEmpty("这些书都不符合筛选条件", "当前列表里没有符合条件的书，放宽一点或者清除筛选。", "清除筛选",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            filterStatus = 0;
+                            filterLen = 0;
+                            refreshPills();
+                            applyFilter();
+                            hideEmpty();
+                        }
+                    });
+        }
+    }
+
+    private String filterSummary() {
+        StringBuilder sb = new StringBuilder();
+        if (filterStatus != 0) sb.append(STATUS_NAMES[filterStatus]);
+        if (filterLen != 0) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(LEN_NAMES[filterLen]);
+        }
+        return sb.toString();
+    }
+
+    private boolean passFilter(Models.Book b) {
+        if (b == null) return false;
+        if (filterStatus == 1 && !(b.status != null && b.status.contains("连载"))) return false;
+        if (filterStatus == 2 && !(b.status != null && b.status.contains("完结"))) return false;
+        if (filterLen > 0) {
+            long need = filterLen == 1 ? 300000L : (filterLen == 2 ? 600000L : 1000000L);
+            long n = charsOf(b.chars);
+            if (n > 0 && n < need) return false;
+        }
+        return true;
+    }
+
+    /** 「1234567字」「123.4万字」都认；认不出返回 0（当作未知，不参与筛选）。 */
+    private long charsOf(String s) {
+        if (s == null) return 0;
+        String t = s.replace(" ", "").replace(",", "").replace("，", "");
+        boolean wan = t.contains("万");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)").matcher(t);
+        if (!m.find()) return 0;
+        try {
+            double v = Double.parseDouble(m.group(1));
+            if (wan) v *= 10000d;
+            return (long) v;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 排行榜走普通请求；被占位页挡住时同样换浏览器内核。 */
+    private void loadTop(final String key) {
+        final int seq = ++loadSeq;
+        WebSearchEngine.cancel();
+        CoverFetch.cancel();
+        status.setVisibility(View.VISIBLE);
+        status.setText("加载「" + (key.equals(topKey) ? Wenku.TOP_NAMES[topIndex()] : Wenku.TOP_NAMES[0]) + "」排行…");
+        Jobs.run(new Jobs.Task<List<Models.Book>>() {
+            public List<Models.Book> run() throws Exception { return Wenku.toplist(key); }
+        }, new Jobs.Done<List<Models.Book>>() {
+            public void ok(List<Models.Book> books) {
+                if (seq != loadSeq) return;
+                try {
+                    hideError();
+                    setBooks(books);
+                    if (!books.isEmpty()) {
+                        hideEmpty();
+                        status.setVisibility(View.VISIBLE);
+                        status.setText("排行榜 · " + Wenku.TOP_NAMES[topIndex()] + " · " + books.size() + " 本");
+                        list.setSelection(0);
+                        fillCovers(books);
+                        return;
+                    }
+                    if (Wenku.lastMiss == Wenku.MISS_BLOCK) { browserTop(key, seq); return; }
+                    if (Wenku.lastMiss == Wenku.MISS_LOGIN) {
+                        status.setVisibility(View.GONE);
+                        showEmpty("站点要求先登录", "排行榜和分类一样是登录后才开放的，先在浏览器里登录一次。",
+                                "去浏览器登录", new View.OnClickListener() {
+                                    public void onClick(View v) { openLogin(); }
+                                });
+                        return;
+                    }
+                    status.setVisibility(View.GONE);
+                    showEmpty("这个榜暂时取不到内容", "站点没有返回榜单，稍后再试，或者换一个榜。");
+                } catch (Throwable t) {
+                    Crash.save(act, t);
+                    showError("排行渲染失败：" + t, new Runnable() { public void run() { loadTop(key); } });
+                }
+            }
+        }, new Jobs.Fail() {
+            public void err(Exception e) {
+                if (seq != loadSeq) return;
+                showError(friendly(e), new Runnable() { public void run() { loadTop(key); } });
+            }
+        });
+    }
+
+    private void browserTop(final String key, final int seq) {
+        status.setVisibility(View.VISIBLE);
+        status.setText("站点挡住了普通请求，正在用浏览器内核加载榜单…");
+        hideEmpty();
+        if (bodyCard != null) bodyCard.setVisibility(View.VISIBLE);
+        WebSearchEngine.runUrl(act, Wenku.toplistUrl(key), new WebSearchEngine.Callback() {
+            public void onBooks(List<Models.Book> books) {
+                if (seq != loadSeq) return;
+                try {
+                    hideError();
+                    hideEmpty();
+                    setBooks(books);
+                    status.setVisibility(View.VISIBLE);
+                    status.setText("排行榜 · " + Wenku.TOP_NAMES[topIndex()] + " · " + books.size() + " 本");
+                    list.setSelection(0);
+                    fillCovers(books);
+                } catch (Throwable t) {
+                    Crash.save(act, t);
+                }
+            }
+
+            public void onFail(final String why) {
+                if (seq != loadSeq) return;
+                status.setVisibility(View.GONE);
+                showEmpty("这个榜没加载出来", "浏览器内核也没拿到榜单（" + why + "）。换一个榜，或者直接搜索书名。");
             }
         });
     }
