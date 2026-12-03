@@ -252,6 +252,9 @@ public class MeTab extends LinearLayout {
         diagBox = new LinearLayout(a);
         diagBox.setOrientation(LinearLayout.VERTICAL);
         about.addView(diagBox);
+        scrapeBox = new LinearLayout(a);
+        scrapeBox.setOrientation(LinearLayout.VERTICAL);
+        about.addView(scrapeBox);
         about.addView(Widgets.lineInset(a, pal.sep, 16));
         TextView note = new TextView(a);
         note.setText("阅读内容来自轻小说文库（wenku8）。本应用只提供阅读界面，请支持正版与作者。");
@@ -277,6 +280,27 @@ public class MeTab extends LinearLayout {
         } else if (!has && diagBox.getChildCount() > 0) {
             diagBox.removeAllViews();
         }
+
+        // 浏览器内核抓取：拿到的地址、行数、头几本书。榜单/分类抓错块时靠它定位。
+        boolean got = BookScrape.lastRows > 0;
+        if (got && scrapeBox.getChildCount() == 0) {
+            scrapeBox.addView(Widgets.lineInset(act, p.sep, 16));
+            scrapeBox.addView(rowClick("抓取诊断", "上次内核抓到 " + BookScrape.lastRows + " 本", Icons.GLOBE, new Runnable() {
+                public void run() { showText("抓取诊断", "复制这段发给开发者即可", scrapeText(), false); }
+            }));
+        } else if (!got && scrapeBox.getChildCount() > 0) {
+            scrapeBox.removeAllViews();
+        }
+    }
+
+    private String scrapeText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("地址：").append(BookScrape.lastUrl).append('\n');
+        sb.append("抓到：").append(BookScrape.lastRows).append(" 本\n");
+        sb.append("样本：").append(BookScrape.lastSample).append('\n');
+        sb.append("站点：").append(store.siteBase()).append('\n');
+        sb.append("版本：").append(versionName()).append('\n');
+        return sb.toString();
     }
 
     /** 崩溃堆栈：可滚动、可一键复制，方便直接发回来定位。 */
@@ -328,6 +352,7 @@ public class MeTab extends LinearLayout {
 
     private LinearLayout accholder;
     private LinearLayout diagBox;
+    private LinearLayout scrapeBox;
 
     private void paintAccents() {
         accholder.removeAllViews();

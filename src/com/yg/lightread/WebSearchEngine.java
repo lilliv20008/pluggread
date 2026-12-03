@@ -61,6 +61,9 @@ public final class WebSearchEngine {
         final WebView w = new WebView(act);
         final WebSearchEngine e = new WebSearchEngine(act, cb, w);
         running = e;
+        BookScrape.lastUrl = url;
+        BookScrape.lastRows = 0;
+        BookScrape.lastSample = "";
 
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
@@ -129,6 +132,15 @@ public final class WebSearchEngine {
 
     private void ok(List<Models.Book> books) {
         if (done) return;
+        BookScrape.lastRows = books.size();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < books.size() && i < 3; i++) {
+            Models.Book b = books.get(i);
+            if (i > 0) sb.append(" / ");
+            sb.append(b.title);
+            if (b.status != null && b.status.length() > 0) sb.append("（").append(b.status).append("）");
+        }
+        BookScrape.lastSample = sb.toString();
         syncCookie();
         stop();
         cb.onBooks(books);

@@ -434,6 +434,15 @@ public final class Wenku {
                     }
                 }
             }
+            // 分类列表里状态/字数可能在某个单元格：本地筛选要用到，缺了就等于「筛不出来」
+            if (b.status.length() == 0) {
+                String st = Html.first("(?is)(连载中|已完结|已完成)", chunk, 1);
+                if (st != null) b.status = st;
+            }
+            if (b.chars.length() == 0) {
+                String ch = Html.first("(?is)([0-9][0-9.,]*)\\s*万?\\s*字", chunk, 1);
+                if (ch != null) b.chars = ch.replaceAll("\\s+", "");
+            }
             Matcher mi = IMG.matcher(chunk);
             if (mi.find()) b.cover = abs(mi.group(1));
             if (b.cover == null || b.cover.length() == 0) b.cover = coverUrl(b.aid);
