@@ -45,12 +45,8 @@ public class StoreTab extends LinearLayout {
     private int loadSeq = 0;
     /** 排行榜 key（null = 按分类浏览），对应 Wenku.TOP_KEYS。 */
     private String topKey = null;
-    private TextView rankBtn, filterBtn;
-    /** 筛选：0 全部 / 1 连载中 / 2 已完结。 */
-    private int filterStatus = 0;
-    /** 筛选：0 不限 / 1 30万+ / 2 60万+ / 3 100万+。 */
-    private int filterLen = 0;
-    /** 站点返回的原始列表；筛选只在本地过一遍，不重新请求。 */
+    private TextView rankBtn;
+    /** 站点返回的原始列表。 */
     private List<Models.Book> rawBooks = new ArrayList<Models.Book>();
 
     public StoreTab(Activity a, Ui.Pal pal) {
@@ -160,7 +156,7 @@ public class StoreTab extends LinearLayout {
         addView(modeRow, mlp);
         applyMode();
 
-        // 排行榜 / 筛选：两个文字胶囊。放在搜索范围下面单独一行，不去挤分类胶囊
+        // 排行榜：两个文字胶囊。放在搜索范围下面单独一行，不去挤分类胶囊
         LinearLayout tools = new LinearLayout(a);
         tools.setOrientation(HORIZONTAL);
         tools.setGravity(Gravity.CENTER_VERTICAL);
@@ -173,14 +169,6 @@ public class StoreTab extends LinearLayout {
             public void onClick(View v) { pickRank(); }
         });
         tools.addView(rankBtn);
-
-        filterBtn = toolPill("筛选");
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.leftMargin = Ui.dp(a, 8);
-        filterBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { pickFilter(); }
-        });
-        tools.addView(filterBtn, flp);
         addView(tools, tlp);
         refreshPills();
 
@@ -737,13 +725,10 @@ public class StoreTab extends LinearLayout {
     }
 
     // ==================================================================
-    //  排行榜 / 筛选
+    //  排行榜
     // ==================================================================
 
-    private static final String[] STATUS_NAMES = { "全部", "连载中", "已完结" };
-    private static final String[] LEN_NAMES = { "不限", "30 万字以上", "60 万字以上", "100 万字以上" };
-
-    /** 两个胶囊的选中态：排行榜显示当前榜名，筛选只在有条件下才点亮。 */
+    /** 排行胶囊的选中态：选了榜就点亮并显示榜名，否则回到「排行榜」。 */
     private void refreshPills() {
         int border = p.dark ? p.sep : 0xFFE6E6EC;
         if (rankBtn != null) {
@@ -751,12 +736,6 @@ public class StoreTab extends LinearLayout {
             rankBtn.setText(on ? "排行 · " + Wenku.TOP_NAMES[topIndex()] : "排行榜");
             rankBtn.setTextColor(on ? p.onAccent : p.accent);
             rankBtn.setBackground(on ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, border));
-        }
-        if (filterBtn != null) {
-            boolean on = filterStatus != 0 || filterLen != 0;
-            filterBtn.setText(on ? "已筛选" : "筛选");
-            filterBtn.setTextColor(on ? p.onAccent : p.accent);
-            filterBtn.setBackground(on ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, border));
         }
     }
 
@@ -779,8 +758,6 @@ public class StoreTab extends LinearLayout {
                     topKey = Wenku.TOP_KEYS[index - 1];
                     activeClass = 0;
                 }
-                filterStatus = 0;
-                filterLen = 0;
                 refreshPills();
                 refreshChips();
                 loadCurrent();
@@ -788,213 +765,10 @@ public class StoreTab extends LinearLayout {
         });
     }
 
-    /** 筛选：状态 + 字数，点一下就生效，不重新请求。 */
-    private void pickFilter() {
-        LinearLayout box = new LinearLayout(act);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(Ui.dp(act, 20), Ui.dp(act, 4), Ui.dp(act, 20), Ui.dp(act, 6));
-
-        box.addView(Widgets.sectionTitle(act, "连载状态", p.sub));
-        final FlowRow stRow = chipRow(STATUS_NAMES, statusLabels(), filterStatus, true);
-        box.addView(stRow);
-
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.topMargin = Ui.dp(act, 14);
-        box.addView(Widgets.sectionTitle(act, "字数", p.sub), gap);
-        final FlowRow lnRow = chipRow(LEN_NAMES, filterLen, false);
-        box.addView(lnRow);
-
-        // 这批书目到底有没有可筛的信息：站点列表页经常不给状态和字数，
-        // 不给的时候筛选就是「筛了不动」，得提前说清楚，别让人以为按钮坏了。
-        boolean known = false;
-        for (int i = 0; i < rawBooks.size(); i++) {
-            Models.Book b = rawBooks.get(i);
-            if (b == null) continue;
-            if ((b.status != null && b.status.length() > 0) || (b.chars != null && b.chars.length() > 0)) { known = true; break; }
-        }
-
-        TextView note = new TextView(act);
-        note.setText(rawBooks.isEmpty() ? "列表还没加载出来，等书目出来再筛。"
-                : (known ? statusMix() + "\n站点没标状态或字数的书会保留。"
-                         : "这个列表站点没给状态和字数，选了可能看不出变化。换一批书目再试更准。"));
-        note.setTextSize(11.5f);
-        note.setTextColor(Ui.alpha(p.sub, 0.9f));
-        note.setLineSpacing(Ui.dp(act, 3), 1f);
-        note.setPadding(0, Ui.dp(act, 12), 0, 0);
-        box.addView(note);
-
-        // 重置放成正文里的小字，主按钮留给「完成」——主按钮叫「重置」时，
-        // 选完条件顺手一按就把刚选的全清了，看起来就像「筛选没反应」。
-        TextView reset = new TextView(act);
-        reset.setText("清除筛选条件");
-        reset.setTextSize(13f);
-        reset.setTypeface(Ui.medium());
-        reset.setTextColor(p.accent);
-        reset.setGravity(Gravity.RIGHT);
-        reset.setIncludeFontPadding(false);
-        reset.setPadding(0, Ui.dp(act, 14), 0, 0);
-        reset.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                filterStatus = 0;
-                filterLen = 0;
-                paintChips(stRow, STATUS_NAMES, 0);
-                paintChips(lnRow, LEN_NAMES, 0);
-                afterFilterChanged();
-            }
-        });
-        box.addView(reset);
-
-        Sheet.show(act, "筛选", null, box, "完成", new Sheet.Done() {
-            public void done() { /* 选的时候已经生效了 */ }
-        });
-    }
-
-    private FlowRow chipRow(final String[] names, int sel, final boolean isStatus) {
-        return chipRow(names, null, sel, isStatus);
-    }
-
-    private FlowRow chipRow(final String[] names, final String[] labels, int sel, final boolean isStatus) {
-        FlowRow row = new FlowRow(act, Ui.dp(act, 8), Ui.dp(act, 8));
-        row.setPadding(0, Ui.dp(act, 8), 0, 0);
-        for (int i = 0; i < names.length; i++) {
-            final int idx = i;
-            TextView c = Widgets.chip(act, labels != null && i < labels.length ? labels[i] : names[i], i == sel, p);
-            c.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    if (isStatus) filterStatus = idx; else filterLen = idx;
-                    View parent = (View) v.getParent();
-                    if (parent instanceof ViewGroup) paintChips((ViewGroup) parent, names, idx);
-                    afterFilterChanged();
-                }
-            });
-            row.addView(c);
-        }
-        return row;
-    }
-
-    private void paintChips(ViewGroup row, String[] names, int sel) {
-        if (row == null) return;
-        for (int i = 0; i < row.getChildCount(); i++) {
-            View v = row.getChildAt(i);
-            if (!(v instanceof TextView)) continue;
-            TextView t = (TextView) v;
-            boolean on = i == sel;
-            t.setTextColor(on ? p.onAccent : p.text);
-            t.setBackground(on ? Ui.pill(p.accent) : Ui.bg(p.card, 9999f, 1, p.dark ? p.sep : 0xFFE6E6EC));
-        }
-    }
-
-    private void afterFilterChanged() {
-        refreshPills();
-        applyFilter();
-        // 筛空了就别急着收空态：applyFilter 刚把「没有符合条件」立起来，
-        // 这里无条件 hideEmpty 会把它按回去，界面上只剩一张空白卡片。
-        if (!rawBooks.isEmpty() && adapter != null && adapter.getCount() > 0) {
-            hideEmpty();
-            hideError();
-        }
-    }
-
-    /** 胶囊上带数量：一眼看出哪个条件筛得动、哪个是 0。 */
-    private String[] statusLabels() {
-        if (rawBooks.isEmpty()) return null;
-        int run = 0, done = 0;
-        for (int i = 0; i < rawBooks.size(); i++) {
-            Models.Book b = rawBooks.get(i);
-            if (b == null) continue;
-            String s = b.status == null ? "" : b.status;
-            if (s.contains("连载")) run++;
-            else if (s.contains("完结")) done++;
-        }
-        return new String[] { "全部 " + rawBooks.size(), "连载中 " + run, "已完结 " + done };
-    }
-
-    /** 这批书在站点上到底标了什么，直接算给用户看——省得「筛了不动」变成猜谜。 */
-    private String statusMix() {
-        int run = 0, done = 0, none = 0, chars = 0;
-        for (int i = 0; i < rawBooks.size(); i++) {
-            Models.Book b = rawBooks.get(i);
-            if (b == null) continue;
-            String s = b.status == null ? "" : b.status;
-            if (s.contains("连载")) run++;
-            else if (s.contains("完结")) done++;
-            else none++;
-            if (b.chars != null && b.chars.length() > 0) chars++;
-        }
-        return "这批 " + rawBooks.size() + " 本：连载中 " + run + "、已完结 " + done
-                + "、未标注 " + none + "；字数标注 " + chars + " 本。";
-    }
-
-    /** 站点给的是原始列表，筛选只在本地过一遍：不破坏「找到 N 本」的语义。 */
+    /** 站点给的原始列表，直接铺上去（本地不再过滤）。 */
     private void setBooks(List<Models.Book> books) {
         rawBooks = books == null ? new ArrayList<Models.Book>() : books;
-        applyFilter();
-    }
-
-    private void applyFilter() {
-        List<Models.Book> out = new ArrayList<Models.Book>();
-        for (int i = 0; i < rawBooks.size(); i++) {
-            if (passFilter(rawBooks.get(i))) out.add(rawBooks.get(i));
-        }
-        adapter.setData(out);
-        boolean filtering = filterStatus != 0 || filterLen != 0;
-        if (filtering && !rawBooks.isEmpty()) {
-            status.setVisibility(View.VISIBLE);
-            status.setText("筛出 " + out.size() + " / " + rawBooks.size() + " 本 · " + filterSummary());
-        }
-        if (filtering && !rawBooks.isEmpty() && out.isEmpty()) {
-            String head = filterLen == 0
-                    ? ("这 " + rawBooks.size() + " 本里没有「" + STATUS_NAMES[filterStatus] + "」")
-                    : "这些书都不符合筛选条件";
-            showEmpty(head, statusMix() + "\n放宽一点，或者清除筛选。", "清除筛选",
-                    new View.OnClickListener() {
-                        public void onClick(View v) {
-                            filterStatus = 0;
-                            filterLen = 0;
-                            refreshPills();
-                            applyFilter();
-                            hideEmpty();
-                        }
-                    });
-        }
-    }
-
-    private String filterSummary() {
-        StringBuilder sb = new StringBuilder();
-        if (filterStatus != 0) sb.append(STATUS_NAMES[filterStatus]);
-        if (filterLen != 0) {
-            if (sb.length() > 0) sb.append(" · ");
-            sb.append(LEN_NAMES[filterLen]);
-        }
-        return sb.toString();
-    }
-
-    private boolean passFilter(Models.Book b) {
-        if (b == null) return false;
-        if (filterStatus == 1 && !(b.status != null && b.status.contains("连载"))) return false;
-        if (filterStatus == 2 && !(b.status != null && b.status.contains("完结"))) return false;
-        if (filterLen > 0) {
-            long need = filterLen == 1 ? 300000L : (filterLen == 2 ? 600000L : 1000000L);
-            long n = charsOf(b.chars);
-            if (n > 0 && n < need) return false;
-        }
-        return true;
-    }
-
-    /** 「1234567字」「123.4万字」都认；认不出返回 0（当作未知，不参与筛选）。 */
-    private long charsOf(String s) {
-        if (s == null) return 0;
-        String t = s.replace(" ", "").replace(",", "").replace("，", "");
-        boolean wan = t.contains("万");
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)").matcher(t);
-        if (!m.find()) return 0;
-        try {
-            double v = Double.parseDouble(m.group(1));
-            if (wan) v *= 10000d;
-            return (long) v;
-        } catch (Exception e) {
-            return 0;
-        }
+        adapter.setData(rawBooks);
     }
 
     /** 排行榜走普通请求；被占位页挡住时同样换浏览器内核。 */
